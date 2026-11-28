@@ -1,0 +1,14 @@
+trafilatura
+beautifulsoup4
+PyMuPDF
+python-docx
+pandas
+pypdf
+numpy
+sentence-transformers
+faiss-cpu
+torch
+transformers
+datasets
+peft
+accelerate

@@ -1,0 +1,8 @@
+Q: What is artificial intelligence?
+A: Artificial intelligence is the field of computing
+that builds systems capable of tasks associated
+with intelligence.
+
+Q: What is machine learning?
+A: Machine learning is a method of using data to
+train systems to recognize patterns and make predictions.

@@ -1,0 +1,13 @@
+{
+    "base_model": "Qwen/Qwen2.5-0.5B",
+    "epochs": 1,
+    "batch_size": 1,
+    "gradient_accumulation_steps": 8,
+    "learning_rate": 0.0002,
+    "max_length": 512,
+    "lora_rank": 8,
+    "lora_alpha": 16,
+    "lora_dropout": 0.05,
+    "save_steps": 100,
+    "use_4bit": false
+}

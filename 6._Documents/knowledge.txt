@@ -1,0 +1,15 @@
+Artificial Intelligence
+
+Artificial intelligence is a field of computer science
+focused on creating systems that can perform tasks
+requiring intelligence.
+
+Machine Learning
+
+Machine learning is a subset of artificial intelligence
+that enables systems to learn patterns from data.
+
+Neural Networks
+
+Neural networks are computational models inspired by
+biological neural systems.
