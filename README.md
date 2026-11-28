@@ -25,7 +25,7 @@ The main draw from the corpus script is that it "ingests" certain types of data.
 | .csv        | Extract relevant columns              | Made for it                                                                 |
 | Src Code    | Preserve code structure; parse/filter | A little harder to keep preserved; expect "ouroborosing"                    |
 | Audio/video | Transcription where authorized        | Make sure you have the right to transcribe the audio; can be a little wonky |
-You can optionally get PDF support if you install OCR and `pytesseract`, but I am omitting that for this tutorial for now.
+| You can optionally get PDF support if you install OCR and `pytesseract`, but I am omitting that for this tutorial for now. | You get semi-PDF Support | As a treat |
 
 # License and Usage
 
