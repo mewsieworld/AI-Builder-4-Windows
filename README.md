@@ -1,5 +1,5 @@
 # AI-Corpus-Builder-4-Windows
-I've made this as simple as running a bat file and typing 1 over and over again for the most part, as best as I could. Probably so simple enough that a caveman can do it. 
+I've made this as simple as running a bat file and typing 1 over and over again for the most part, as best as I could. Probably so simple enough that a caveman can do it. Requires Python.
 
 ## This is an accompanied repository to my main guide-set on how to build, train, and run AI on Windows.
 
