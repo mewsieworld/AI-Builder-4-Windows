@@ -19,7 +19,7 @@ The main draw from the corpus script is that it "ingests" certain types of data.
 | .txt        | Read text directly                    | Made for it                                                                 |
 | .md         | Read and/or normalize markdown        | Made for it                                                                 |
 | .html       | Extract main article text             | You really want ads all over your corpus? Keep it with the extract.         |
-| .docx       | Extract paragraphs/tables             | Can be annoying if the file is corrupted in any way                         |
+| .docx       | Extract paragraphs/tables             | Can be annoying if the file is corrupted (embedded) in any way              |
 | .json       | Parse appropriate fields              | Made for it                                                                 |
 | .jsonl      | Process line by line                  | Made for it                                                                 |
 | .csv        | Extract relevant columns              | Made for it                                                                 |
