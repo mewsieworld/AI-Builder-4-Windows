@@ -27,6 +27,48 @@ The main draw from the corpus script is that it "ingests" certain types of data.
 | Audio/video | Transcription where authorized        | Make sure you have the right to transcribe the audio; can be a little wonky |
 | You can optionally get PDF support if you install OCR and `pytesseract`, but I am omitting that for this tutorial for now. | You get semi-PDF Support | As a treat |
 
+# 1. The Builder
+
+This is what extracts the content from your `6._Documents` folder directly. I describe above what it will take from each filetype. I believe there are additional ways to take from websites using `urls.txt` in the `6._Documents/Default_Docs` folder. **Make sure you adjust the default package materials in the folder before running the script to fully customize your AI**.
+
+# 2. Sources n Manifest
+
+This is essentially an auditable sheet that describes your dataset. **This is very important**. If you would like to make this easier on yourself, your AI, and any "Auditor", please make sure to add a "tags" column and fill it out with "tags" related to the source file (e.g. "what does the content consist of" "what type of documentation is it other than in filetype e.g. guide, lecture, etc." "where did you get it from" "who is majorly involved in this particular piece of data" etc.) **You will save yourself a lot of ire if you have a citation skill and label the data as it comes by with tags related to what you use it for**.
+
+**PLEASE REMEMBER**: This is a LOT like doing your taxes. This means that an auditor that has near no idea about your dataset and what you could be doing with it has to review it for any discrepencies. Please be as detailed as possible while using key words. **Do not just label them with one tag and try to use multiple**. It makes it easier on you, your AI, and any potential auditor that comes across your dataset. **Think of it like this**: If you were to *be* somebody someday due to what you put in the AI, *don't you want the paper trail to prove you were worthy of it to someone who has no idea what you're talking about*?
+
+# 3. Embedding Generator
+
+This is what makes your text "searchable" for the AI by "translating it into numbers that the machine can read and convert". It's really that simple.
+
+# 4. Fine-Tuning Prep
+
+This is where you create examples for your data to be trained off of. You really can just go crazy with the stuff in `6._Documents` with the `Default_Docs` folder if you really want to make it easy (e.g. `instructions.txt`, `questions_answers.txt`, etc.)
+
+# 5. Training Script
+
+This is what actually sends your AI out to learn from the script. This is determined by the `training_config.json`. **Please remember to change the parameters from default**.
+
+## You can choose a local AI
+```
+{
+    "base_model": "D:/AI_Models/Phi-3-mini-4k-instruct"
+}
+```
+## Or directly download and train from a HuggingFace repo like so in the training config:
+
+```
+{
+    "base_model": "microsoft/Phi-3-mini-4k-instruct"
+}
+```
+
+More information on Parameters may be found on the Wiki Repository.
+
+# 6. Documents
+
+This is where you put your stuff! I included a sample package for testing and template purposes. Be sure to look into it to revise it and make it into your own! Remember, AI is only as good as YOU configure it to be!
+
 # License and Usage
 
 This work is created by Mewsie with the assistance of AI-assisted tools in order to help others learn, make, modify, interpret, analyze, adapt, and overcome. Mewsie strongly believes person-lead AI usage is the future and that every human being has the right to an interpreter, an assistant, and a "sounding board" "friend" at times, to which, it can be inhumane to off-load such responsibilities to a human being when faced with economic hardship. AI uses the hardware and tools we have already when we run it locally without deferring that responsibility onto another human being. Let us own our work in the best way we can and help ourselves make a better and brighter future.
