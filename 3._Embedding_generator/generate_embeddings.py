@@ -4,7 +4,7 @@ import json
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-CORPUS_FILE = ROOT / "1._Corpus_builder" / "output" / "corpus.jsonl"
+CORPUS_FILE = ROOT / "2._Corpus_builder" / "output" / "corpus.jsonl"
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
@@ -17,7 +17,7 @@ def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     if not CORPUS_FILE.exists():
-        print("Corpus not found. Run RUN_CORPUS.bat first.")
+        print("Corpus not found. Run the corpus builder first.")
         return
 
     records = []

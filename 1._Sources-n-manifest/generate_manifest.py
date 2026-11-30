@@ -11,7 +11,7 @@ MANIFEST = Path(__file__).resolve().parent / "sources_manifest.csv"
 FIELDS = [
     "source_id", "source_type", "source_path", "filename", "url",
     "date_discovered", "date_processed", "content_hash", "status",
-    "chunks_generated", "error_message"
+    "chunks_generated", "error_message", "tags"
 ]
 
 SUPPORTED = {
@@ -77,7 +77,9 @@ def main():
             "content_hash": file_hash,
             "status": previous.get("status", "pending"),
             "chunks_generated": previous.get("chunks_generated", "0"),
-            "error_message": previous.get("error_message", "")
+            "error_message": previous.get("error_message", ""),
+            # Manually maintained; retain tags across manifest regeneration.
+            "tags": previous.get("tags", "")
         }
 
         # Mark changed files as needing reprocessing
@@ -104,7 +106,9 @@ def main():
             "content_hash": previous.get("content_hash", ""),
             "status": previous.get("status", "pending"),
             "chunks_generated": previous.get("chunks_generated", "0"),
-            "error_message": previous.get("error_message", "")
+            "error_message": previous.get("error_message", ""),
+            # Manually maintained; retain tags across manifest regeneration.
+            "tags": previous.get("tags", "")
         })
 
     with open(MANIFEST, "w", newline="", encoding="utf-8") as f:

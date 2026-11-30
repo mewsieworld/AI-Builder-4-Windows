@@ -2,20 +2,33 @@
 from pathlib import Path
 import json
 import random
+import re
 from collections import defaultdict
 
 ROOT = Path(__file__).resolve().parent.parent
-CORPUS = ROOT / "1._Corpus_builder" / "output" / "corpus.jsonl"
+CORPUS = ROOT / "2._Corpus_builder" / "output" / "corpus.jsonl"
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 VALIDATION_RATIO = 0.05
 SEED = 42
 
+
+def normalize_tags(value):
+    """Normalize tags from either comma or semicolon separators for downstream use."""
+    parts = value if isinstance(value, (list, tuple, set)) else re.split(r"[,;]", str(value or ""))
+    tags, seen = [], set()
+    for part in parts:
+        tag = str(part).strip()
+        if tag and tag.casefold() not in seen:
+            tags.append(tag)
+            seen.add(tag.casefold())
+    return tags
+
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     if not CORPUS.exists():
-        print("Corpus not found. Run RUN_CORPUS.bat first.")
+        print("Corpus not found. Run the corpus builder first.")
         return
 
     records = []
@@ -63,9 +76,13 @@ def main():
     def write_jsonl(path, items):
         with open(path, "w", encoding="utf-8") as f:
             for item in items:
+                metadata = dict(item.get("metadata", {}))
+                # Keep manually assigned source tags available in train/validation
+                # JSONL for future tag-aware tuning; current training still uses text only.
+                metadata["tags"] = normalize_tags(metadata.get("tags", []))
                 f.write(json.dumps({
                     "text": item["text"],
-                    "metadata": item.get("metadata", {})
+                    "metadata": metadata
                 }, ensure_ascii=False) + "\n")
 
     write_jsonl(OUTPUT_DIR / "train.jsonl", train)

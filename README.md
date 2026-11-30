@@ -27,15 +27,19 @@ The main draw from the corpus script is that it "ingests" certain types of data.
 | Audio/video | Transcription where authorized        | Make sure you have the right to transcribe the audio; can be a little wonky |
 | You can optionally get PDF support if you install OCR and `pytesseract`, but I am omitting that for this tutorial for now. | You get semi-PDF Support | As a treat |
 
-# 1. The Builder
+# THE RUN SCRIPT
 
-This is what extracts the content from your `6._Documents` folder directly. I describe above what it will take from each filetype. I believe there are additional ways to take from websites using `urls.txt` in the `6._Documents/Default_Docs` folder. **Make sure you adjust the default package materials in the folder before running the script to fully customize your AI**.
+It's genuinely as easy as just typing "1" over and over again. You could probably fit this on a wristwatch if you wanted to, or another type of device with limited buttons. It launches each individual part of the process for you step-by-step so you may pause, go back, or start over at any point.
 
-# 2. Sources n Manifest
+# 1. Sources n Manifest
 
 This is essentially an auditable sheet that describes your dataset. **This is very important**. If you would like to make this easier on yourself, your AI, and any "Auditor", please make sure to add a "tags" column and fill it out with "tags" related to the source file (e.g. "what does the content consist of" "what type of documentation is it other than in filetype e.g. guide, lecture, etc." "where did you get it from" "who is majorly involved in this particular piece of data" etc.) **You will save yourself a lot of ire if you have a citation skill and label the data as it comes by with tags related to what you use it for**.
 
 **PLEASE REMEMBER**: This is a LOT like doing your taxes. This means that an auditor that has near no idea about your dataset and what you could be doing with it has to review it for any discrepencies. Please be as detailed as possible while using key words. **Do not just label them with one tag and try to use multiple**. It makes it easier on you, your AI, and any potential auditor that comes across your dataset. **Think of it like this**: If you were to *be* somebody someday due to what you put in the AI, *don't you want the paper trail to prove you were worthy of it to someone who has no idea what you're talking about*?
+
+# 2. The Builder
+
+This is what extracts the content from your `6._Documents` folder directly. I describe above what it will take from each filetype. I believe there are additional ways to take from websites using `urls.txt` in the `6._Documents/Default_Docs` folder. **Make sure you adjust the default package materials in the folder before running the script to fully customize your AI**.
 
 # 3. Embedding Generator
 
@@ -68,6 +72,20 @@ More information on Parameters may be found on the Wiki Repository.
 # 6. Documents
 
 This is where you put your stuff! I included a sample package for testing and template purposes. Be sure to look into it to revise it and make it into your own! Remember, AI is only as good as YOU configure it to be!
+
+# 7. Reset
+
+This will reset generated data using a special script. This is in case you screw up your repository and need to start over training. Please be careful with it.
+
+It will clear:
+- 2._Corpus_Builder/output
+- 3._Embedding_generator/output
+- 4._Fine-tuning_prep/output
+- 5._Training_script/output
+
+It only clears the contents of these folders and not the folders themselves. So, *if you are trying to do something sneaky, it will not work*.
+
+Your Documents, sources_manifest.csv, training_config.json, and model cache all stay the same. No other scripts are affected, either. It also doesn't "clear" your prerequisites for installation, so you can just try again when you clear it.
 
 # License and Usage
 

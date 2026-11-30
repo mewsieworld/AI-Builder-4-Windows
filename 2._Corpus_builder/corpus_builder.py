@@ -12,7 +12,7 @@ Keeps the original project paths and core features while adding:
 
 Expected layout (unchanged):
   project_root/6._Documents/
-  project_root/2._Sources-n-manifest/sources_manifest.csv
+  project_root/1._Sources-n-manifest/sources_manifest.csv
   corpus_builder_folder/output/corpus.jsonl
 
 OCR remains intentionally disabled.
@@ -35,7 +35,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "6._Documents"
-MANIFEST_DIR = ROOT / "2._Sources-n-manifest"
+MANIFEST_DIR = ROOT / "1._Sources-n-manifest"
 MANIFEST = MANIFEST_DIR / "sources_manifest.csv"
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 CORPUS_FILE = OUTPUT_DIR / "corpus.jsonl"
@@ -49,7 +49,7 @@ URL_LIST_NAMES = {"urls.txt", "url_list.txt", "url-list.txt", "websites.txt", "w
 FIELDS = [
     "source_id", "source_type", "source_path", "filename", "url",
     "date_discovered", "date_processed", "content_hash", "status",
-    "chunks_generated", "error_message",
+    "chunks_generated", "error_message", "tags",
     # Added fields; old manifest columns are retained and older manifests migrate automatically.
     "document_hash", "char_count", "word_count", "quality_flags", "extraction_method",
 ]
@@ -73,6 +73,30 @@ def file_sha(path: Path) -> str:
 
 def source_id_for(key: str) -> str:
     return "SRC_" + sha(key)[:16].upper()
+
+
+def parse_tags(value) -> list[str]:
+    """Accept manually entered comma- or semicolon-separated manifest tags."""
+    if isinstance(value, (list, tuple, set)):
+        pieces = [str(v) for v in value]
+    else:
+        pieces = re.split(r"[,;]", str(value or ""))
+    tags, seen = [], set()
+    for piece in pieces:
+        tag = clean_text(piece)
+        key = tag.casefold()
+        if tag and key not in seen:
+            tags.append(tag)
+            seen.add(key)
+    return tags
+
+
+def refresh_record_tags(records, tags):
+    """Apply current manifest tags to reused records for a source."""
+    parsed = parse_tags(tags)
+    for record in records:
+        record.setdefault("metadata", {})["tags"] = parsed
+    return records
 
 
 def clean_text(text) -> str:
@@ -426,6 +450,7 @@ def source_records(text: str, row: dict, chunk_size: int = CHUNK_SIZE, overlap: 
                 "char_count": len(chunk),
                 "word_count": len(re.findall(r"\b\w+\b", chunk, flags=re.UNICODE)),
                 "extraction_method": extraction_method,
+                "tags": parse_tags(row.get("tags", "")),
             },
         })
     return out
@@ -441,7 +466,7 @@ def expand_old_provenance(records):
     expanded = []
     for rec in records:
         meta = rec.get("metadata", {})
-        refs = meta.get("sources") or [{"source_id": meta.get("source_id"), "source": meta.get("source"), "filename": meta.get("filename"), "url": meta.get("url")}]
+        refs = meta.get("sources") or [{"source_id": meta.get("source_id"), "source": meta.get("source"), "filename": meta.get("filename"), "url": meta.get("url"), "tags": meta.get("tags", [])}]
         for ref in refs:
             sid = ref.get("source_id")
             if not sid:
@@ -454,6 +479,7 @@ def expand_old_provenance(records):
                 "source": ref.get("source") or meta.get("source"),
                 "filename": ref.get("filename") or meta.get("filename", ""),
                 "url": ref.get("url") or meta.get("url"),
+                "tags": parse_tags(ref.get("tags", meta.get("tags", []))),
             })
             expanded.append(clone)
     return expanded
@@ -470,15 +496,20 @@ def merge_corpus(records):
         if key not in merged:
             merged[key] = record
             meta = record.setdefault("metadata", {})
-            meta["sources"] = [{"source_id": meta.get("source_id"), "source": meta.get("source"), "filename": meta.get("filename"), "url": meta.get("url")}]
+            meta["tags"] = parse_tags(meta.get("tags", []))
+            meta["sources"] = [{"source_id": meta.get("source_id"), "source": meta.get("source"), "filename": meta.get("filename"), "url": meta.get("url"), "tags": meta.get("tags", [])}]
         else:
             target = merged[key]
             meta = target.setdefault("metadata", {})
             incoming = record.get("metadata", {})
-            ref = {"source_id": incoming.get("source_id"), "source": incoming.get("source"), "filename": incoming.get("filename"), "url": incoming.get("url")}
+            ref = {"source_id": incoming.get("source_id"), "source": incoming.get("source"), "filename": incoming.get("filename"), "url": incoming.get("url"), "tags": parse_tags(incoming.get("tags", []))}
             refs = meta.setdefault("sources", [])
             if ref not in refs:
                 refs.append(ref)
+            # Retain a combined tag list on the merged chunk, without losing
+            # per-source tags in metadata.sources.
+            merged_tags = parse_tags(meta.get("tags", [])) + parse_tags(incoming.get("tags", []))
+            meta["tags"] = parse_tags(merged_tags)
     return list(merged.values())
 
 
@@ -549,7 +580,7 @@ def main(argv=None):
         rel = row.get("source_path", "")
         path = ROOT / rel
         if args.skip_web and url:
-            corpus.extend(old_by_source.get(sid, []))
+            corpus.extend(refresh_record_tags(old_by_source.get(sid, []), row.get("tags", "")))
             row["status"] = row.get("status") or "skipped_web"
             print(f"Skipped web source: {url}")
             continue
@@ -560,7 +591,7 @@ def main(argv=None):
                 digest = sha(text)
                 extraction_method = "web_trafilatura_or_html_fallback"
                 if row.get("content_hash") == digest and old_by_source.get(sid):
-                    corpus.extend(old_by_source[sid])
+                    corpus.extend(refresh_record_tags(old_by_source.get(sid, []), row.get("tags", "")))
                     unchanged += 1
                     print(f"Unchanged webpage: {url}")
                     continue
@@ -568,7 +599,7 @@ def main(argv=None):
                 if not path.exists():
                     row.update(status="missing", error_message="Source file not found", chunks_generated="0", date_processed=now())
                     errors += 1
-                    corpus.extend(old_by_source.get(sid, []))
+                    corpus.extend(refresh_record_tags(old_by_source.get(sid, []), row.get("tags", "")))
                     print(f"MISSING: {row.get('filename')}")
                     continue
                 digest = file_sha(path)
@@ -586,7 +617,7 @@ def main(argv=None):
                 rejected += 1
                 row.update(status="rejected_quality", date_processed=now(), content_hash=digest, chunks_generated="0", error_message=f"Below --min-chars ({len(text)} < {args.min_chars})", document_hash=sha(normalize_for_hash(text)), char_count=str(len(text)), word_count=str(len(re.findall(r"\b\w+\b", text))), quality_flags=";".join(flags), extraction_method=extraction_method)
                 # Keep old indexed content if the newly extracted version is rejected.
-                corpus.extend(old_by_source.get(sid, []))
+                corpus.extend(refresh_record_tags(old_by_source.get(sid, []), row.get("tags", "")))
                 print(f"REJECTED {row.get('filename')}: {len(text)} characters")
                 continue
             doc_hash = sha(normalize_for_hash(text))
@@ -608,7 +639,7 @@ def main(argv=None):
         except Exception as e:
             row.update(status="error", date_processed=now(), chunks_generated="0", error_message=str(e))
             errors += 1
-            corpus.extend(old_by_source.get(sid, []))
+            corpus.extend(refresh_record_tags(old_by_source.get(sid, []), row.get("tags", "")))
             print(f"ERROR {row.get('filename')}: {e}")
             if not args.no_tracebacks:
                 traceback.print_exc()
