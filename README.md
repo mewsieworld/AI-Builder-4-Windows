@@ -67,7 +67,7 @@ This is what actually sends your AI out to learn from the script. This is determ
 }
 ```
 
-More information on Parameters may be found on the Wiki Repository.
+[More information on Parameters may be found on the Wiki Repository.](https://github.com/mewsieworld/AI-Corpus-Builder-4-Windows/wiki/GGUF-%E2%80%90-Parameters-and-Discussion#7-training-parameters-if-creating-a-model-from-scratch)
 
 # 6. Documents
 
@@ -78,14 +78,14 @@ This is where you put your stuff! I included a sample package for testing and te
 This will reset generated data using a special script. This is in case you screw up your repository and need to start over training. Please be careful with it.
 
 It will clear:
-- 2._Corpus_Builder/output
-- 3._Embedding_generator/output
-- 4._Fine-tuning_prep/output
-- 5._Training_script/output
+- `2._Corpus_Builder/output`
+- `3._Embedding_generator/output`
+- `4._Fine-tuning_prep/output`
+- `5._Training_script/output`
 
 It only clears the contents of these folders and not the folders themselves. So, *if you are trying to do something sneaky, it will not work*.
 
-Your Documents, sources_manifest.csv, training_config.json, and model cache all stay the same. No other scripts are affected, either. It also doesn't "clear" your prerequisites for installation, so you can just try again when you clear it.
+Your Documents, `sources_manifest.csv`, `training_config.json`, and model cache all stay the same. No other scripts are affected, either. It also doesn't "clear" your prerequisites for installation, so you can just try again when you clear it.
 
 # License and Usage
 
