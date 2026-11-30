@@ -87,6 +87,10 @@ It only clears the contents of these folders and not the folders themselves. So,
 
 Your Documents, `sources_manifest.csv`, `training_config.json`, and model cache all stay the same. No other scripts are affected, either. It also doesn't "clear" your prerequisites for installation, so you can just try again when you clear it.
 
+# 8. Wiki Docs
+
+In case you need an offline copy :)
+
 # License and Usage
 
 This work is created by Mewsie with the assistance of AI-assisted tools in order to help others learn, make, modify, interpret, analyze, adapt, and overcome. Mewsie strongly believes person-lead AI usage is the future and that every human being has the right to an interpreter, an assistant, and a "sounding board" "friend" at times, to which, it can be inhumane to off-load such responsibilities to a human being when faced with economic hardship. AI uses the hardware and tools we have already when we run it locally without deferring that responsibility onto another human being. Let us own our work in the best way we can and help ourselves make a better and brighter future.

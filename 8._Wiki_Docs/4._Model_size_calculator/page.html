@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Model Size and Storage Estimator</title>
+<link rel="stylesheet" href="style.css?v=c258e78e">
+<script>
+(function(){
+  var root = document.documentElement, KEY = 'gg-theme';
+  try { var saved = localStorage.getItem(KEY); if (saved) root.dataset.theme = saved; } catch (e) {}
+  function current(){
+    return root.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  }
+  document.addEventListener('DOMContentLoaded', function(){
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'theme-toggle';
+    function label(){
+      var dark = current() === 'dark';
+      btn.textContent = dark ? '\u2600 Light' : '\u263E Dark';
+      btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+    btn.addEventListener('click', function(){
+      var next = current() === 'dark' ? 'light' : 'dark';
+      root.dataset.theme = next;
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+      label();
+    });
+    label();
+    document.body.appendChild(btn);
+  });
+})();
+</script>
+
+</head>
+<body>
+<main class="calc-page">
+<h1>Model Size and Storage Estimator</h1>
+<p class="lead">A parameter calculator for your GGUF project: estimate weight storage before quantizing.</p>
+<form class="calc" id="mcalc" onsubmit="return false">
+  <div class="calc-inputs">
+    <label>Model parameters (billions)
+      <input type="number" id="mc-params" value="7" min="0" step="any" inputmode="decimal"></label>
+    <label>Quantization bits per weight
+      <select id="mc-bits"><option value="16">F16 – 16 bits</option><option value="8">Q8_0 – approximately 8 bits</option><option value="6.56">Q6_K – approximately 6.56 bits</option><option value="5.69">Q5_K_M – approximately 5.69 bits</option><option value="4.83" selected>Q4_K_M – approximately 4.83 bits</option><option value="3.91">Q3_K_M – approximately 3.91 bits</option><option value="2.63">Q2_K – approximately 2.63 bits</option></select></label>
+    <label>Number of independent models
+      <input type="number" id="mc-models" value="5" min="1" step="1" inputmode="numeric"></label>
+  </div>
+  <div class="calc-results" aria-live="polite">
+    <div class="calc-result"><span>One model</span><b id="mc-one">–</b></div>
+    <div class="calc-result total"><span id="mc-all-label">All models</span><b id="mc-all">–</b></div>
+  </div>
+  <p class="calc-formula" id="mc-formula"></p>
+  <p class="note">Approximate decimal storage, excluding metadata, scales, tokenizer and other overhead.
+  This estimates independent models, not the result of merging them.</p>
+</form>
+</main>
+<script>
+(function () {
+  var params = document.getElementById('mc-params'), bits = document.getElementById('mc-bits'),
+      models = document.getElementById('mc-models');
+  function gb(bytes) { return (bytes / 1e9).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' GB'; }
+  function update() {
+    var p = Math.max(0, parseFloat(params.value) || 0), b = parseFloat(bits.value) || 0,
+        n = Math.max(1, Math.floor(parseFloat(models.value) || 1));
+    var one = p * 1e9 * b / 8;
+    document.getElementById('mc-one').textContent = gb(one);
+    document.getElementById('mc-all').textContent = gb(one * n);
+    document.getElementById('mc-all-label').textContent = n === 1 ? 'All models (just the one)' : 'All ' + n + ' models';
+    document.getElementById('mc-formula').textContent =
+      p + ' billion × ' + b + ' bits ÷ 8 = ' + gb(one) + ' per model';
+  }
+  [params, bits, models].forEach(function (el) { el.addEventListener('input', update); el.addEventListener('change', update); });
+  update();
+})();
+</script>
+<footer>Guide by Mewsie. For personal use only &mdash; please do not copy, share or redistribute.</footer>
+</body>
+</html>
