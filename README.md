@@ -5,7 +5,7 @@ I've made this as simple as running a bat file and typing 1 over and over again 
 
 # Your Responsibility
 
-All you really need to do is fix up the pre-existing `6._Documents` folder's contents to your liking, configure the training AI in `5._Training_script` (parameters and a detailed description available on [the GitHub wiki](https://github.com/mewsieworld/AI-Corpus-Builder-4-Windows/wiki)). That, and "doing your taxes" with your `2._Sources-n-manifest` is about the most maintenance you should need for your first training project.
+All you really need to do is fix up the pre-existing `6._Documents` folder's contents to your liking, configure the training AI in `5._Training_script` (parameters and a detailed description available on [the GitHub wiki](https://github.com/mewsieworld/AI-Corpus-Builder-4-Windows/wiki)). That, and "doing your taxes" with your `1._Sources-n-manifest` is about the most maintenance you should need for your first training project.
 
 # How to Use
 In order to train your AI, you need a corpus. This need to be an incredibly organized series of folders.
