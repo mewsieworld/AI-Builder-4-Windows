@@ -57,7 +57,6 @@ run.bat      <- the run script
 changelog.md
 requirements.txt
 ```
->>>>>>> Stashed changes
 
 # How to Use
 In order to train your AI, you need a corpus. This need to be an incredibly organized series of folders.
