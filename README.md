@@ -21,8 +21,6 @@ and installs `requirements.txt` into it. All the scripts run from that environme
 
 # Your Responsibility
 
-All you really need to do is fix up the pre-existing `6._Documents` folder's contents to your liking, configure the training AI in `5._Training_script` (parameters and a detailed description available on [the GitHub wiki](https://github.com/mewsieworld/AI-Corpus-Builder-4-Windows/wiki)). That, and "doing your taxes" with your `1._Sources-n-manifest` is about the most maintenance you should need for your first training project.
-=======
 All you really need to do is fix up the pre-existing `0._Docs_n_Output/0._Your_Documents` folder's contents to your liking, and configure the training AI in `0._Docs_n_Output/3._Fine-tuning-n-Training/training_config.json` (parameters and a detailed description available on [the GitHub wiki](https://github.com/mewsieworld/AI-Corpus-Builder-4-Windows/wiki)). That, and "doing your taxes" with your `0._Docs_n_Output/1._Sources-n-manifest` is about the most maintenance you should need for your first training project.
 
 **Please make sure to treat your Manifest like an important catalogue of data for both you and your auditor's sake and be precise, specific, and try to keep your tags simple enough that a layman can understand what the data is relevant to**
