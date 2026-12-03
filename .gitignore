@@ -1,0 +1,38 @@
+.git/
+*.py[cod]
+__pycache__/
+
+# Everything the steps create in 0._Docs_n_Output (folders kept with .gitkeep)
+# 1. manifest, 2. corpus + embeddings, 4. GGUFs + Modelfile, 5. logs
+0._Docs_n_Output/1._Sources-n-manifest/*
+0._Docs_n_Output/2._Corpus/*
+0._Docs_n_Output/4._GGUF/*
+0._Docs_n_Output/5._Logs/*
+# 3. training data + trained model - but keep training_config.json
+0._Docs_n_Output/3._Fine-tuning-n-Training/*
+!0._Docs_n_Output/3._Fine-tuning-n-Training/training_config.json
+!0._Docs_n_Output/**/.gitkeep
+
+# Downloaded installers and cloned software (Odysseus, llama.cpp, ...)
+2._Software/*/*
+!2._Software/*/.gitkeep
+!2._Software/*/readme.txt
+
+# Model files and Python environments, wherever they end up
+*.gguf
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+Modelfile
+.venv/
+venv/
+
+# Your own backup copies
+*_original.py
+*_original.json
+
+# Windows / editor clutter
+Thumbs.db
+desktop.ini
+.claude/settings.local.json

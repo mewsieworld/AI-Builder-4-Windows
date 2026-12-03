@@ -1,3 +1,4 @@
+pillow
 trafilatura
 beautifulsoup4
 PyMuPDF
@@ -6,9 +7,17 @@ pandas
 pypdf
 numpy
 sentence-transformers
-faiss-cpu
+faiss-cpu; python_version < "3.15"
 torch
 transformers
 datasets
 peft
 accelerate
+pytesseract
+exifread
+
+sentencepiece
+protobuf
+pyyaml
+tqdm
+truststore

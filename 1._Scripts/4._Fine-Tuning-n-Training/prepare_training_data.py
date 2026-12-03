@@ -1,13 +1,18 @@
 
+from datetime import datetime
 from pathlib import Path
 import json
+import os
 import random
 import re
+import sys
+import traceback
 from collections import defaultdict
 
-ROOT = Path(__file__).resolve().parent.parent
-CORPUS = ROOT / "2._Corpus_builder" / "output" / "corpus.jsonl"
-OUTPUT_DIR = Path(__file__).resolve().parent / "output"
+ROOT = Path(__file__).resolve().parents[2]
+DOCS_OUT = ROOT / "0._Docs_n_Output"
+CORPUS = DOCS_OUT / "2._Corpus" / "corpus.jsonl"
+OUTPUT_DIR = DOCS_OUT / "3._Fine-tuning-n-Training" / "training_data"
 
 VALIDATION_RATIO = 0.05
 SEED = 42
@@ -93,5 +98,54 @@ def main():
     print(f"Validation records: {len(validation)}")
     print(f"Output: {OUTPUT_DIR}")
 
+class _Tee:
+    def __init__(self, stream, fp):
+        self._s, self._f = stream, fp
+
+    def write(self, data):
+        self._s.write(data)
+        self._f.write(data.replace("\r\n", "\n").replace("\r", "\n"))
+        return len(data)
+
+    def flush(self):
+        self._s.flush()
+        self._f.flush()
+
+    def __getattr__(self, name):
+        return getattr(self._s, name)
+
+
+def _run_with_log(log_name: str, section: str, fn) -> None:
+    if os.environ.get("RUN2_LOGGED") == "1":
+        fn()
+        return
+    log_path = DOCS_OUT / "5._Logs" / log_name
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    need_gap = log_path.exists() and log_path.stat().st_size > 0
+    sep = "-" * 61
+    started = datetime.now().isoformat(sep=" ", timespec="seconds")
+    orig_out, orig_err = sys.stdout, sys.stderr
+    code = 0
+    with log_path.open("a", encoding="utf-8", errors="replace") as lf:
+        lf.write(("\n" if need_gap else "") + f"{sep}\n{section} - {Path(__file__).name}\n{sep}\nStarted: {started}\n")
+        lf.flush()
+        sys.stdout, sys.stderr = _Tee(orig_out, lf), _Tee(orig_err, lf)
+        try:
+            fn()
+        except SystemExit as exc:
+            code = exc.code if isinstance(exc.code, int) else 1
+            if not isinstance(exc.code, int) and exc.code:
+                print(exc.code, file=sys.stderr)
+            raise
+        except Exception:
+            code = 1
+            traceback.print_exc()
+            raise
+        finally:
+            print(f"Log saved to 0._Docs_n_Output/5._Logs: {log_path}")
+            sys.stdout, sys.stderr = orig_out, orig_err
+            lf.write(f"\nFinished: {datetime.now().isoformat(sep=' ', timespec='seconds')} (exit code {code})\n")
+
+
 if __name__ == "__main__":
-    main()
+    _run_with_log("gen_n_training_log.txt", "Prepare Training Data", main)
