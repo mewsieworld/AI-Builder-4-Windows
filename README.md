@@ -21,9 +21,6 @@ and installs `requirements.txt` into it. All the scripts run from that environme
 
 # Your Responsibility
 
-<<<<<<< Updated upstream
-All you really need to do is fix up the pre-existing `6._Documents` folder's contents to your liking, configure the training AI in `5._Training_script` (parameters and a detailed description available on [the GitHub wiki](https://github.com/mewsieworld/AI-Corpus-Builder-4-Windows/wiki)). That, and "doing your taxes" with your `1._Sources-n-manifest` is about the most maintenance you should need for your first training project.
-=======
 All you really need to do is fix up the pre-existing `0._Docs_n_Output/0._Your_Documents` folder's contents to your liking, and configure the training AI in `0._Docs_n_Output/3._Fine-tuning-n-Training/training_config.json` (parameters and a detailed description available on [the GitHub wiki](https://github.com/mewsieworld/AI-Corpus-Builder-4-Windows/wiki)). That, and "doing your taxes" with your `0._Docs_n_Output/1._Sources-n-manifest` is about the most maintenance you should need for your first training project.
 
 **Please make sure to treat your Manifest like an important catalogue of data for both you and your auditor's sake and be precise, specific, and try to keep your tags simple enough that a layman can understand what the data is relevant to**
@@ -58,7 +55,6 @@ run.bat      <- the run script
 changelog.md
 requirements.txt
 ```
->>>>>>> Stashed changes
 
 # How to Use
 In order to train your AI, you need a corpus. This need to be an incredibly organized series of folders.
@@ -79,8 +75,11 @@ The main draw from the corpus script is that it "ingests" certain types of data.
 | .pdf        | Digital text first; OCR for scanned/mixed pages; embedded images described | Scanned pages are rendered at 300 DPI and read with Tesseract. I included PDF Extract (OCR/etc) in the downloading dependencies function as a treat for you future people :) |
 | Images: .png .jpg .jpeg .tif .tiff .bmp .webp .gif | OCR text + AI description + visual/EXIF analysis | Reads any text in the picture (OCR), writes a short description of what's in it (local AI vision model, downloads once), and notes size, colors, brightness and camera info. Multi-page .tif/.gif get every page read |
 | Websites: `.url` files or `urls.txt` | Download the page, extract main article text | One link per line in `urls.txt` (also `websites.txt`, `url_list.txt`, `url-list.txt`, `websites_list.txt`; lines starting with `#` are skipped). Public HTML pages only, 20 MB max each. Make sure you're allowed to use what you grab |
+| Source code: .py .ipynb .js .ts .jsx .tsx .java .c .cpp .h .cs .go .rs .rb .php .swift .kt .sh .ps1 .bat .sql .css .yaml .xml .toml and more | Read as-is, indentation kept, labelled with file name + language | Jupyter notebooks keep their text and code cells (not the outputs). Skips `node_modules`, `.git`, `__pycache__`, `venv`, `build`/`dist` folders and minified `.min.js`/`.min.css` files. Code files over 2 MB are skipped as they're almost always generated |
+| Audio: .mp3 .wav .m4a .flac .ogg .opus .aac .wma .aiff | Speech-to-text with OpenAI Whisper, run on your PC | Writes a transcript with a timestamp about every 30 seconds. The model downloads once; it's set by `"whisper_model"` in `training_config.json` (see below). Slow on a CPU: roughly 20 minutes per hour of audio. Each file is only transcribed once, unless it changes |
+| Video: .mp4 .mkv .mov .avi .webm .wmv .m4v .flv .mpg .3gp | Speech-to-text of the sound track | Same as audio. Only what's *said* gets in, not what's shown on screen. Videos without sound are skipped with a message |
 
-**Not supported (yet):** source code files, audio and video. The scripts skip them, so convert them to one of the types above (e.g. a transcript as `.txt`) if you want them in your corpus.
+Audio and video need no setup: the transcription model is picked for your PC automatically, or you can choose one yourself with `"whisper_model"` in `training_config.json` (see [Speech-to-text model](#speech-to-text-model-for-audio-and-video)). Don't want a file transcribed? Just leave it out of `0._Your_Documents`.
 
 # THE RUN SCRIPT
 
@@ -153,6 +152,32 @@ Output of the corpus builder (`corpus.jsonl`, `corpus_report.json`) and, in `emb
 You can change that or leave it blank. Blank is fine for public models like the default Qwen. Gated or private models (e.g. Llama) need a token: make a free "Read" token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) and paste it between the quotes. The run script reminds you when it's blank. It's also used when building your GGUF.
 
 **Treat your token like a password**: don't share your `training_config.json` or commit it to GitHub with the token still in it.
+
+### Speech-to-text model (for audio and video)
+
+```
+{
+    "whisper_model": "auto"
+}
+```
+
+This picks the model that turns your audio and video into text in the corpus step.
+
+- `"auto"` (the default) picks for your PC: `whisper-small` with an NVIDIA graphics card, `whisper-base` on a CPU. A blank value, or a missing or broken config file, also falls back to `"auto"`.
+- A short name chooses a model yourself: `"tiny"`, `"base"`, `"small"`, `"medium"` or `"large-v3-turbo"`.
+- A full Hugging Face name such as `"distil-whisper/distil-large-v3"` works too, for any other Whisper model.
+
+How the short names compare:
+
+| Setting | Download | Accuracy | Speed on a CPU (per hour of audio) |
+| --- | --- | --- | --- |
+| `"tiny"` | ~150 MB | Rough | ~10 minutes |
+| `"base"` | ~290 MB | OK | ~20 minutes |
+| `"small"` | ~970 MB | Good | ~1 hour |
+| `"medium"` | ~3 GB | Very good | several hours |
+| `"large-v3-turbo"` | ~1.6 GB | Best for the speed, needs a GPU to be practical | very slow |
+
+Changing the model only affects new or changed files; files that were already transcribed aren't redone.
 
 ## 0.4. GGUF
 

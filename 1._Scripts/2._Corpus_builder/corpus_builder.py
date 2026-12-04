@@ -18,6 +18,8 @@ Expected layout (unchanged):
 Supports text extraction, Tesseract OCR (via pytesseract and Pillow),
 and local image analysis (visual/EXIF inspection plus optional AI vision
 captioning via transformers) for standalone images, PDFs, and DOCX files.
+Source code is read as-is (indentation kept). Audio and video files are
+transcribed locally with OpenAI Whisper (via transformers; audio decoded with PyAV).
 """
 from __future__ import annotations
 
@@ -51,6 +53,8 @@ except ImportError:
 
 # Harmless notice from a library about optional proxy support; hide it.
 warnings.filterwarnings("ignore", message=".*SOCKS support in urllib3.*")
+# Hugging Face's "symlinks need Developer Mode on Windows" notice: downloads work fine without.
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS_OUT = ROOT / "0._Docs_n_Output"
@@ -62,16 +66,35 @@ CORPUS_FILE = OUTPUT_DIR / "corpus.jsonl"
 REPORT_FILE = OUTPUT_DIR / "corpus_report.json"
 
 
+CONFIG_FILE = DOCS_OUT / "3._Fine-tuning-n-Training" / "training_config.json"
+
+
+def _config_value(key: str) -> str:
+    """A setting from training_config.json, or "" if it's missing/blank/unreadable."""
+    try:
+        return str(json.loads(CONFIG_FILE.read_text(encoding="utf-8")).get(key) or "").strip()
+    except Exception:
+        return ""
+
+
 def _use_hf_token_from_config() -> None:
     """Optional Hugging Face token from training_config.json ("hf_token"; blank is fine
     for public models). Hugging Face's libraries read it from HF_TOKEN when downloading."""
-    cfg = DOCS_OUT / "3._Fine-tuning-n-Training" / "training_config.json"
-    try:
-        token = str(json.loads(cfg.read_text(encoding="utf-8")).get("hf_token") or "").strip()
-    except Exception:
-        return
+    token = _config_value("hf_token")
     if token:
         os.environ["HF_TOKEN"] = token
+
+
+def whisper_model_from_config() -> str | None:
+    """"whisper_model" in training_config.json. "auto" or blank = pick for this PC.
+    A short name like "small" or "large-v3-turbo" means openai/whisper-<name>;
+    anything with a "/" is used as-is (any Whisper model on Hugging Face, or a local folder)."""
+    value = _config_value("whisper_model")
+    if not value or value.lower() == "auto":
+        return None
+    if "/" in value or "\\" in value:
+        return value
+    return "openai/whisper-" + value.lower().removeprefix("whisper-")
 
 
 _use_hf_token_from_config()
@@ -84,7 +107,45 @@ OCR_DEFAULT_DPI = 300
 VISION_DEFAULT_MODEL = "Salesforce/blip-image-captioning-base"
 EMBEDDED_IMAGE_MIN_PX = 64
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".gif"}
-SUPPORTED = {".txt", ".md", ".markdown", ".json", ".jsonl", ".csv", ".html", ".htm", ".pdf", ".docx", ".url", *IMAGE_EXTENSIONS}
+# Source code: read as text, indentation kept. Value = language name shown to the AI.
+CODE_LANGUAGES = {
+    ".py": "Python", ".pyw": "Python", ".ipynb": "Jupyter notebook",
+    ".js": "JavaScript", ".mjs": "JavaScript", ".cjs": "JavaScript", ".jsx": "JavaScript (React)",
+    ".ts": "TypeScript", ".tsx": "TypeScript (React)", ".vue": "Vue", ".svelte": "Svelte",
+    ".java": "Java", ".kt": "Kotlin", ".kts": "Kotlin", ".scala": "Scala", ".groovy": "Groovy",
+    ".c": "C", ".h": "C header", ".cpp": "C++", ".cc": "C++", ".cxx": "C++", ".hpp": "C++ header", ".hh": "C++ header",
+    ".cs": "C#", ".fs": "F#", ".vb": "Visual Basic", ".go": "Go", ".rs": "Rust", ".swift": "Swift",
+    ".rb": "Ruby", ".php": "PHP", ".pl": "Perl", ".lua": "Lua", ".r": "R", ".jl": "Julia", ".dart": "Dart",
+    ".hs": "Haskell", ".ex": "Elixir", ".exs": "Elixir", ".erl": "Erlang", ".clj": "Clojure", ".zig": "Zig",
+    ".sh": "Shell", ".bash": "Bash", ".zsh": "Zsh", ".ps1": "PowerShell", ".psm1": "PowerShell",
+    ".bat": "Batch", ".cmd": "Batch", ".sql": "SQL",
+    ".css": "CSS", ".scss": "SCSS", ".sass": "Sass", ".less": "Less",
+    ".xml": "XML", ".yaml": "YAML", ".yml": "YAML", ".toml": "TOML", ".ini": "INI", ".cfg": "Config",
+    ".gradle": "Gradle", ".cmake": "CMake", ".proto": "Protocol Buffers", ".graphql": "GraphQL",
+}
+CODE_EXTENSIONS = set(CODE_LANGUAGES)
+CODE_MAX_BYTES = 2 * 1024 * 1024  # bigger "code" files are almost always generated/bundled
+AUDIO_EXTENSIONS = {".mp3", ".wav", ".m4a", ".flac", ".ogg", ".oga", ".opus", ".aac", ".wma", ".aiff", ".aif"}
+VIDEO_EXTENSIONS = {".mp4", ".mkv", ".mov", ".avi", ".webm", ".wmv", ".m4v", ".flv", ".mpg", ".mpeg", ".3gp"}
+MEDIA_EXTENSIONS = AUDIO_EXTENSIONS | VIDEO_EXTENSIONS
+# Whisper model: "whisper_model" in training_config.json. With "auto" (the default):
+#   NVIDIA graphics card -> whisper-small (~970 MB, more accurate, still fast on a GPU)
+#   CPU only             -> whisper-base  (~290 MB, about 20 min per hour of audio)
+WHISPER_GPU_MODEL = "openai/whisper-small"
+WHISPER_CPU_MODEL = "openai/whisper-base"
+SUPPORTED = {".txt", ".md", ".markdown", ".json", ".jsonl", ".csv", ".html", ".htm", ".pdf", ".docx", ".url",
+             *IMAGE_EXTENSIONS, *CODE_EXTENSIONS, *MEDIA_EXTENSIONS}
+# Folders full of downloaded/generated files, not your own work.
+SKIP_DIRS = {".git", ".svn", ".hg", "node_modules", "__pycache__", ".venv", "venv", "env",
+             ".idea", ".vscode", "dist", "build", "target", "bin", "obj", ".next", ".cache", ".tox"}
+
+
+def skip_path(path: Path, base: Path) -> bool:
+    """True for files we never read: ones inside SKIP_DIRS and minified bundles like app.min.js."""
+    parts = path.relative_to(base).parts[:-1]
+    if any(part.lower() in SKIP_DIRS for part in parts):
+        return True
+    return ".min." in path.name.lower()
 URL_LIST_NAMES = {"urls.txt", "url_list.txt", "url-list.txt", "websites.txt", "websites_list.txt"}
 FIELDS = [
     "source_id", "source_type", "source_path", "filename", "url",
@@ -139,11 +200,16 @@ def refresh_record_tags(records, tags):
     return records
 
 
-def clean_text(text) -> str:
-    """Normalize common text artifacts without flattening paragraph structure."""
+def clean_text(text, keep_indent: bool = False) -> str:
+    """Normalize common text artifacts without flattening paragraph structure.
+    keep_indent=True (source code): leave spaces/indentation alone, only trim line ends."""
     text = str(text or "").replace("\x00", " ").replace("\r\n", "\n").replace("\r", "\n")
     # Remove non-printing control characters except tabs/newlines.
     text = re.sub(r"[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]", " ", text)
+    if keep_indent:
+        text = "\n".join(line.rstrip() for line in text.split("\n"))
+        text = re.sub(r"\n{3,}", "\n\n", text)
+        return text.strip("\n")
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n[ \t]+", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
@@ -154,10 +220,10 @@ def normalize_for_hash(text: str) -> str:
     return re.sub(r"\s+", " ", clean_text(text)).strip().casefold()
 
 
-def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = OVERLAP):
+def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = OVERLAP, keep_indent: bool = False):
     if size <= 0 or overlap < 0 or overlap >= size:
         raise ValueError("Chunk size must be positive and overlap must be between 0 and chunk size.")
-    text = clean_text(text)
+    text = clean_text(text, keep_indent=keep_indent)
     chunks, start = [], 0
     while start < len(text):
         end = min(start + size, len(text))
@@ -179,7 +245,8 @@ def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = OVERLAP):
                 # Include punctuation or the newline separator when appropriate.
                 end = boundary + (2 if text[boundary:boundary + 2] in {". ", "? ", "! ", "; "} else 1)
                 end = min(end, len(text))
-        part = text[start:end].strip()
+        # Code keeps the indentation of its first line; prose is trimmed both sides.
+        part = text[start:end].rstrip().lstrip("\n") if keep_indent else text[start:end].strip()
         if part:
             chunks.append(part)
         if end >= len(text):
@@ -886,6 +953,164 @@ def read_pdf(
     raise RuntimeError("PDF has little/no extractable text even after OCR.")
 
 
+def read_code(path: Path) -> str:
+    """Source code, read as-is (indentation kept), labelled with file name and language."""
+    size = path.stat().st_size
+    if size > CODE_MAX_BYTES:
+        raise RuntimeError(f"Code file is {size / 1024 / 1024:.1f} MB - over {CODE_MAX_BYTES // 1024 // 1024} MB, "
+                           "probably generated or bundled, so it was skipped")
+    raw = path.read_bytes()
+    if b"\x00" in raw[:8192]:
+        raise RuntimeError("Looks like a binary file, not source code")
+    text = raw.decode("utf-8-sig", errors="replace")
+    language = CODE_LANGUAGES.get(path.suffix.lower(), "code")
+    if path.suffix.lower() == ".ipynb":
+        text = notebook_to_text(text)
+    return f"File: {path.name}\nLanguage: {language}\n\n{text}"
+
+
+def notebook_to_text(raw: str) -> str:
+    """Jupyter notebook -> its markdown and code cells in order (outputs left out)."""
+    nb = json.loads(raw)
+    parts = []
+    for cell in nb.get("cells", []):
+        source = cell.get("source", "")
+        source = "".join(source) if isinstance(source, list) else str(source)
+        if not source.strip():
+            continue
+        kind = cell.get("cell_type", "")
+        parts.append(f"# [code cell]\n{source}" if kind == "code" else source)
+    return "\n\n".join(parts)
+
+
+def _fmt_time(seconds: float) -> str:
+    seconds = int(max(0, seconds))
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
+
+
+class Transcriber:
+    """Speech-to-text for audio and video files with OpenAI Whisper (via transformers).
+    Lazy-loaded: the model only downloads/loads when the first audio or video file shows up.
+    Audio is decoded with PyAV, which ships its own FFmpeg, so nothing else needs installing."""
+
+    SAMPLE_RATE = 16000
+    BLOCK_SECONDS = 600  # transcribe 10 minutes at a time: steady memory use + progress updates
+
+    def __init__(self, model_name: str | None = None, enabled: bool = True):
+        self.model_name = model_name
+        self.enabled = enabled
+        self._pipe = None
+        self._error = None
+
+    def _ensure_loaded(self):
+        if self._pipe is not None:
+            return
+        if self._error:
+            raise RuntimeError(self._error)
+        try:
+            import torch
+            import transformers
+            device = 0 if torch.cuda.is_available() else -1
+            dtype = torch.float16 if device == 0 else torch.float32
+            if not self.model_name:
+                self.model_name = WHISPER_GPU_MODEL if device == 0 else WHISPER_CPU_MODEL
+            # Library deprecation notices aren't useful here; real errors still show.
+            transformers.logging.set_verbosity_error()
+            print(f"Loading speech-to-text model ({self.model_name}) - the first time it downloads it...")
+            self._pipe = transformers.pipeline(
+                "automatic-speech-recognition", model=self.model_name, device=device, dtype=dtype,
+            )
+        except Exception as e:
+            self._error = f"Speech-to-text model unavailable ({e})"
+            raise RuntimeError(self._error) from e
+
+    def _audio_blocks(self, path: Path):
+        """Yield (start_seconds, float32 mono 16 kHz numpy array) blocks of BLOCK_SECONDS."""
+        try:
+            import av
+            import numpy as np
+        except ImportError as e:
+            raise RuntimeError("Audio/video needs the 'av' package - run option 0 (Install Dependencies) again") from e
+        block_len = self.SAMPLE_RATE * self.BLOCK_SECONDS
+        with av.open(str(path)) as container:
+            if not container.streams.audio:
+                raise RuntimeError("This file has no audio track, so there is nothing to transcribe")
+            stream = container.streams.audio[0]
+            resampler = av.AudioResampler(format="flt", layout="mono", rate=self.SAMPLE_RATE)
+            pending, pending_len, emitted = [], 0, 0
+
+            def take(frames):
+                nonlocal pending_len
+                for out in frames:
+                    arr = out.to_ndarray().reshape(-1).astype(np.float32, copy=False)
+                    pending.append(arr)
+                    pending_len += arr.size
+
+            for frame in container.decode(stream):
+                take(resampler.resample(frame))
+                while pending_len >= block_len:
+                    data = np.concatenate(pending)
+                    yield emitted / self.SAMPLE_RATE, data[:block_len]
+                    emitted += block_len
+                    rest = data[block_len:]
+                    pending, pending_len = ([rest] if rest.size else []), rest.size
+            take(resampler.resample(None))
+            if pending_len:
+                yield emitted / self.SAMPLE_RATE, np.concatenate(pending)
+
+    @staticmethod
+    def _probe(path: Path) -> float | None:
+        """Length in seconds (None if unknown). Fails early for files with no sound."""
+        try:
+            import av
+        except ImportError as e:
+            raise RuntimeError("Audio/video needs the 'av' package - run option 0 (Install Dependencies) again") from e
+        with av.open(str(path)) as container:
+            if not container.streams.audio:
+                raise RuntimeError("This file has no audio track, so there is nothing to transcribe")
+            return container.duration / 1_000_000 if container.duration else None
+
+    def transcribe(self, path: Path) -> str:
+        if not self.enabled:
+            raise RuntimeError("Audio/video transcription is turned off (--no-transcribe)")
+        total = self._probe(path)
+        self._ensure_loaded()
+        kind = "video" if path.suffix.lower() in VIDEO_EXTENSIONS else "audio"
+        on_cpu = str(getattr(self._pipe, "device", "cpu")).startswith("cpu")
+        print(f"  Transcribing {kind}{' (' + _fmt_time(total) + ' long)' if total else ''}"
+              + (" - this takes a while on a CPU..." if on_cpu else "..."))
+        paragraphs, current, current_start = [], [], None
+        for offset, samples in self._audio_blocks(path):
+            # No chunk_length_s: Whisper's own long-form mode handles audio over 30 s best.
+            result = self._pipe(
+                {"raw": samples, "sampling_rate": self.SAMPLE_RATE},
+                return_timestamps=True,
+                generate_kwargs={"task": "transcribe"},
+            )
+            for piece in result.get("chunks") or [{"text": result.get("text", ""), "timestamp": (0.0, None)}]:
+                text = clean_text(piece.get("text", ""))
+                if not text:
+                    continue
+                start = offset + float((piece.get("timestamp") or (0.0,))[0] or 0.0)
+                if current_start is None:
+                    current_start = start
+                current.append(text)
+                # New timestamped paragraph about every 30 seconds.
+                if start - current_start >= 30:
+                    paragraphs.append(f"[{_fmt_time(current_start)}] " + " ".join(current))
+                    current, current_start = [], None
+            done = offset + samples.size / self.SAMPLE_RATE
+            print(f"    transcribed {_fmt_time(done)}" + (f" / {_fmt_time(total)}" if total else ""))
+        if current:
+            paragraphs.append(f"[{_fmt_time(current_start or 0)}] " + " ".join(current))
+        if not paragraphs:
+            raise RuntimeError("No speech found in this file")
+        header = f"Transcript of {kind} file: {path.name}" + (f" (length {_fmt_time(total)})" if total else "")
+        return header + "\n\n" + "\n\n".join(paragraphs)
+
+
 def valid_url(url: str) -> bool:
     try:
         p = urlparse(url.strip())
@@ -950,8 +1175,14 @@ def extract_file(
     tesseract_cmd: str | None = None,
     vision_analyzer: VisionAnalyzer | None = None,
     extract_embedded_images: bool = True,
+    transcriber: Transcriber | None = None,
 ) -> tuple[str, str]:
     ext = path.suffix.lower()
+    if ext in CODE_EXTENSIONS:
+        return read_code(path), "source_code"
+    if ext in MEDIA_EXTENSIONS:
+        transcriber = transcriber or Transcriber()
+        return transcriber.transcribe(path), "speech_to_text_whisper"
     if ext in {".txt", ".md", ".markdown"}:
         return read_text(path), "plain_text"
     if ext == ".json":
@@ -1034,7 +1265,7 @@ def discover_sources(existing_rows):
     discovered = []
     if DOCS.exists():
         for path in sorted(DOCS.rglob("*")):
-            if not path.is_file() or path.suffix.lower() not in SUPPORTED:
+            if not path.is_file() or path.suffix.lower() not in SUPPORTED or skip_path(path, DOCS):
                 continue
             rel = path.relative_to(ROOT).as_posix()
             if path.suffix.lower() == ".url" or path.name.lower() in URL_LIST_NAMES:
@@ -1080,7 +1311,7 @@ def load_existing_corpus():
 
 
 def source_records(text: str, row: dict, chunk_size: int = CHUNK_SIZE, overlap: int = OVERLAP, extraction_method: str = "unknown"):
-    chunks = chunk_text(text, chunk_size, overlap)
+    chunks = chunk_text(text, chunk_size, overlap, keep_indent=extraction_method == "source_code")
     document_hash = sha(normalize_for_hash(text))
     out = []
     for i, chunk in enumerate(chunks):
@@ -1206,6 +1437,7 @@ def build_arg_parser():
     parser.add_argument("--tesseract-cmd", default=None, help="Explicit path to tesseract executable (optional)")
     parser.add_argument("--no-vision", action="store_true", help="Disable local AI vision image captioning (keeps OCR + visual/EXIF analysis)")
     parser.add_argument("--vision-model", default=VISION_DEFAULT_MODEL, help=f"HuggingFace vision-language model for image descriptions (default {VISION_DEFAULT_MODEL})")
+    parser.add_argument("--no-transcribe", action="store_true", help="Skip audio and video files (no speech-to-text)")
     parser.add_argument("--no-embedded-images", action="store_true", help="Skip extracting/analyzing embedded images inside PDFs and DOCX files")
     parser.add_argument("--no-tracebacks", action="store_true", help="Print concise errors instead of full tracebacks")
     return parser
@@ -1228,6 +1460,7 @@ def main(argv=None):
         else:
             print("Warning: Tesseract OCR executable not found; scanned PDFs and image files will fail OCR until Tesseract is installed.")
     vision_analyzer = VisionAnalyzer(model_name=args.vision_model, enabled=vision_enabled)
+    transcriber = Transcriber(model_name=whisper_model_from_config(), enabled=not args.no_transcribe)
     DOCS.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     manifest = load_manifest()
@@ -1287,8 +1520,9 @@ def main(argv=None):
                     tesseract_cmd=args.tesseract_cmd,
                     vision_analyzer=vision_analyzer,
                     extract_embedded_images=extract_embedded_images,
+                    transcriber=transcriber,
                 )
-                text = clean_text(text)
+                text = clean_text(text, keep_indent=extraction_method == "source_code")
             if not text:
                 raise RuntimeError("No text extracted")
             flags = quality_flags(text, args.min_chars)

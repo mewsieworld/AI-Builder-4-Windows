@@ -46,3 +46,8 @@
 - The run script finds an Odysseus you already have anywhere (running or stopped, even outside `2._Software`) and uses it instead of installing a second copy
 - Option 0 (Prereq.) now also installs the tools for building your AI
 - Option 7 (Chat w/ AI) installs Docker, Ollama and Odysseus (if you want) or launches a terminal-only chat (so only downloads Ollama)
+
+1.4 - Addtnl Support
+- Added source code support (Python, JavaScript, C/C++, Java, notebooks and many more), with indentation kept and node_modules/.git/build folders skipped
+- Added audio and video support: speech is transcribed on your PC with OpenAI Whisper, with timestamps
+- Pick the speech-to-text model with "whisper_model" in training_config.json ("auto" by default: whisper-small with an NVIDIA GPU, whisper-base on a CPU)

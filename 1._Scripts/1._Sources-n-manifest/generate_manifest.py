@@ -24,10 +24,32 @@ FIELDS = [
 ]
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".gif"}
+# Keep these in step with 2._Corpus_builder/corpus_builder.py.
+CODE_EXTENSIONS = {
+    ".py", ".pyw", ".ipynb", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".vue", ".svelte",
+    ".java", ".kt", ".kts", ".scala", ".groovy", ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh",
+    ".cs", ".fs", ".vb", ".go", ".rs", ".swift", ".rb", ".php", ".pl", ".lua", ".r", ".jl", ".dart",
+    ".hs", ".ex", ".exs", ".erl", ".clj", ".zig", ".sh", ".bash", ".zsh", ".ps1", ".psm1",
+    ".bat", ".cmd", ".sql", ".css", ".scss", ".sass", ".less",
+    ".xml", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".gradle", ".cmake", ".proto", ".graphql",
+}
+AUDIO_EXTENSIONS = {".mp3", ".wav", ".m4a", ".flac", ".ogg", ".oga", ".opus", ".aac", ".wma", ".aiff", ".aif"}
+VIDEO_EXTENSIONS = {".mp4", ".mkv", ".mov", ".avi", ".webm", ".wmv", ".m4v", ".flv", ".mpg", ".mpeg", ".3gp"}
 SUPPORTED = {
     ".txt", ".md", ".markdown", ".json", ".jsonl", ".csv", ".html", ".htm",
-    ".pdf", ".docx", ".url", *IMAGE_EXTENSIONS,
+    ".pdf", ".docx", ".url", *IMAGE_EXTENSIONS, *CODE_EXTENSIONS, *AUDIO_EXTENSIONS, *VIDEO_EXTENSIONS,
 }
+# Folders full of downloaded/generated files, not your own work.
+SKIP_DIRS = {".git", ".svn", ".hg", "node_modules", "__pycache__", ".venv", "venv", "env",
+             ".idea", ".vscode", "dist", "build", "target", "bin", "obj", ".next", ".cache", ".tox"}
+
+
+def skip_path(path: Path, base: Path) -> bool:
+    """True for files we never read: ones inside SKIP_DIRS and minified bundles like app.min.js."""
+    parts = path.relative_to(base).parts[:-1]
+    if any(part.lower() in SKIP_DIRS for part in parts):
+        return True
+    return ".min." in path.name.lower()
 URL_LIST_NAMES = {"urls.txt", "url_list.txt", "url-list.txt", "websites.txt", "websites_list.txt"}
 
 
@@ -107,7 +129,7 @@ def main() -> None:
     seen_urls: set[str] = set()
 
     for path in sorted(DOCUMENTS.rglob("*")):
-        if not path.is_file() or path.suffix.lower() not in SUPPORTED:
+        if not path.is_file() or path.suffix.lower() not in SUPPORTED or skip_path(path, DOCUMENTS):
             continue
 
         rel = path.relative_to(ROOT).as_posix()
